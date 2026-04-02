@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Love — Puzzle Magnet Slicer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #437e3c;
+    --green-light: #f0f7ef;
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --border: #e0ddd5;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --radius: 10px;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem 4rem;
+  }
+  .container { max-width: 920px; margin: 0 auto; }
+
+  header { display: flex; align-items: center; gap: 14px; margin-bottom: 2rem; }
+  .logo-mark {
+    width: 40px; height: 40px; background: var(--green);
+    border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .logo-mark svg { width: 22px; height: 22px; fill: white; }
+  .header-text h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .header-text p  { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 1.25rem 1.5rem; margin-bottom: 1rem;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--muted); margin-bottom: 1rem;
+  }
+
+  .drop-zone {
+    border: 2px dashed var(--border); border-radius: var(--radius);
+    padding: 2.5rem 2rem; text-align: center; cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .drop-zone:hover, .drop-zone.over { border-color: var(--green); background: var(--green-light); }
+  .drop-zone input { display: none; }
+  .drop-icon { font-size: 34px; margin-bottom: 8px; }
+  .drop-primary { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+  .drop-secondary { font-size: 13px; color: var(--muted); }
+
+  .layout-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .layout-btn {
+    border: 1.5px solid var(--border); background: var(--surface);
+    border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: 500;
+    cursor: pointer; color: var(--text); transition: all 0.15s;
+    display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 96px;
+  }
+  .layout-btn:hover { border-color: var(--green); }
+  .layout-btn.active { background: var(--green); color: white; border-color: var(--green); }
+  .layout-icon { display: grid; gap: 2px; }
+  .layout-icon span {
+    display: block; width: 8px; height: 8px; border-radius: 1px;
+    background: currentColor; opacity: 0.75;
+  }
+
+  .work-row {
+    display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: flex-start;
+  }
+  .canvas-col { flex: 0 0 auto; }
+  .tiles-col  { flex: 1; min-width: 180px; }
+
+  .col-label {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.07em; color: var(--muted); margin-bottom: 8px;
+  }
+
+  #crop-canvas {
+    display: block; border-radius: 8px; border: 1px solid var(--border);
+    cursor: grab; background: #ddd;
+  }
+  #crop-canvas:active { cursor: grabbing; }
+
+  .crop-hint { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: center; }
+
+  .zoom-row {
+    display: flex; align-items: center; gap: 10px; margin-top: 10px;
+  }
+  .zoom-row label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .zoom-row input[type=range] { flex: 1; accent-color: var(--green); }
+  .zoom-val { font-size: 12px; color: var(--muted); min-width: 36px; text-align: right; }
+
+  .btn-ghost {
+    background: none; border: 1px solid var(--border); border-radius: 6px;
+    padding: 5px 12px; font-size: 12px; color: var(--muted); cursor: pointer;
+    margin-top: 8px; transition: border-color 0.15s, color 0.15s;
+  }
+  .btn-ghost:hover { border-color: var(--green); color: var(--green); }
+
+  .tile-grid { display: grid; gap: 5px; }
+  .tile-wrap {
+    position: relative; border-radius: 6px; overflow: hidden;
+    border: 1px solid var(--border); background: #eee;
+  }
+  .tile-wrap canvas { display: block; width: 100%; height: 100%; }
+  .tile-label {
+    position: absolute; bottom: 4px; right: 5px; font-size: 10px;
+    color: rgba(255,255,255,0.95); background: rgba(0,0,0,0.42);
+    border-radius: 3px; padding: 1px 5px; font-weight: 500;
+  }
+
+  .spec-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .spec-pill {
+    font-size: 11px; color: var(--muted); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 20px; padding: 3px 10px;
+  }
+
+  .action-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 1.25rem; }
+  .btn-primary {
+    background: var(--green); color: white; border: none;
+    border-radius: 8px; padding: 10px 24px; font-size: 14px;
+    font-weight: 600; cursor: pointer; transition: opacity 0.15s;
+  }
+  .btn-primary:hover { opacity: 0.88; }
+
+  .status { font-size: 13px; color: var(--green); font-weight: 500; margin-top: 10px; display: none; }
+  .hidden { display: none; }
+
+  footer { text-align: center; font-size: 11px; color: var(--muted); margin-top: 2rem; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24"><path d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"/></svg>
+    </div>
+    <div class="header-text">
+      <h1>Memory Love — Puzzle Magnet Slicer</h1>
+      <p>Slice any photo into print-ready 2×2" puzzle magnet tiles</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-title">Step 1 — Upload photo</div>
+    <div class="drop-zone" id="dropzone">
+      <input type="file" id="file-input" accept="image/*">
+      <div class="drop-icon">🖼️</div>
+      <div class="drop-primary">Click to choose a photo</div>
+      <div class="drop-secondary">or drag & drop · JPG, PNG, WEBP</div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="layout-card">
+    <div class="card-title">Step 2 — Choose puzzle layout</div>
+    <div class="layout-btns">
+      <button class="layout-btn active" data-rows="2" data-cols="2">
+        <div class="layout-icon" style="grid-template-columns:repeat(2,8px);grid-template-rows:repeat(2,8px);">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        4-piece
+        <small style="font-weight:400;opacity:0.75;">2 × 2</small>
+      </button>
+      <button class="layout-btn" data-rows="2" data-cols="3">
+        <div class="layout-icon" style="grid-template-columns:repeat(3,8px);grid-template-rows:repeat(2,8px);">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        6-piece
+        <small style="font-weight:400;opacity:0.75;">2 × 3</small>
+      </button>
+      <button class="layout-btn" data-rows="3" data-cols="3">
+        <div class="layout-icon" style="grid-template-columns:repeat(3,8px);grid-template-rows:repeat(3,8px);">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        9-piece
+        <small style="font-weight:400;opacity:0.75;">3 × 3</small>
+      </button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="preview-card">
+    <div class="card-title">Step 3 — Position & download</div>
+    <div class="work-row">
+
+      <div class="canvas-col">
+        <div class="col-label">Drag to reposition · scroll or slider to zoom</div>
+        <canvas id="crop-canvas" width="460" height="460"></canvas>
+        <p class="crop-hint">White border = crop area &nbsp;·&nbsp; dashed inner line = magnet area (bleed not shown)</p>
+        <div class="zoom-row">
+          <label>Zoom</label>
+          <input type="range" id="zoom-slider" min="100" max="300" value="100" step="1">
+          <span class="zoom-val" id="zoom-val">100%</span>
+        </div>
+        <button class="btn-ghost" id="btn-reset">↺ Reset position</button>
+      </div>
+
+      <div class="tiles-col">
+        <div class="col-label">Tiles preview</div>
+        <div class="tile-grid" id="tile-grid"></div>
+        <div class="spec-row">
+          <span class="spec-pill">621 × 621 px</span>
+          <span class="spec-pill">300 DPI</span>
+          <span class="spec-pill">5 cm + 0.125 cm bleed</span>
+          <span class="spec-pill">PNG</span>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="action-bar">
+      <button class="btn-primary" id="btn-zip">⬇ Download tiles (ZIP)</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <footer>memorylove.online · Puzzle Magnet Slicer · internal tool</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const DPI        = 300;
+const CM_TO_IN   = 1 / 2.54;
+const MAGNET_CM  = 5;
+const BLEED_CM   = 0.125;
+const MAGNET_PX  = Math.round(MAGNET_CM * CM_TO_IN * DPI);  // 591
+const BLEED_PX   = Math.round(BLEED_CM  * CM_TO_IN * DPI);  // 15
+const TILE_PX    = MAGNET_PX + 2 * BLEED_PX;                // 621
+const BLEED_FRAC = BLEED_PX / MAGNET_PX;                    // ~0.02538
+
+const CANVAS_SIZE = 460; // preview canvas display px
+
+let imgEl = null, rows = 2, cols = 2, tileCanvases = [];
+let cropX = 0, cropY = 0, cropW = 0, cropH = 0;
+let baseW = 0, baseH = 0, zoom = 1.0;
+let dragging = false, dragStartX = 0, dragStartY = 0, dragCropX0 = 0, dragCropY0 = 0;
+
+const dropzone    = document.getElementById('dropzone');
+const fileInput   = document.getElementById('file-input');
+const layoutCard  = document.getElementById('layout-card');
+const previewCard = document.getElementById('preview-card');
+const cropCanvas  = document.getElementById('crop-canvas');
+const ctx         = cropCanvas.getContext('2d');
+const tileGrid    = document.getElementById('tile-grid');
+const statusEl    = document.getElementById('status');
+const zoomSlider  = document.getElementById('zoom-slider');
+const zoomVal     = document.getElementById('zoom-val');
+
+// ── Upload ─────────────────────────────────────────────────────────────────
+dropzone.addEventListener('click',    () => fileInput.click());
+dropzone.addEventListener('dragover', e  => { e.preventDefault(); dropzone.classList.add('over'); });
+dropzone.addEventListener('dragleave',()  => dropzone.classList.remove('over'));
+dropzone.addEventListener('drop',     e  => { e.preventDefault(); dropzone.classList.remove('over'); loadFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change',  e  => loadFile(e.target.files[0]));
+
+function loadFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    imgEl = img;
+    resetCrop();
+    layoutCard.classList.remove('hidden');
+    previewCard.classList.remove('hidden');
+    statusEl.style.display = 'none';
+    zoomSlider.value = 100;
+    zoomVal.textContent = '100%';
+    drawPreview();
+    sliceTiles();
+  };
+  img.src = url;
+}
+
+// ── Layout ─────────────────────────────────────────────────────────────────
+document.querySelectorAll('.layout-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.layout-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    rows = +btn.dataset.rows;
+    cols = +btn.dataset.cols;
+    if (imgEl) { resetCrop(); zoomSlider.value = 100; zoomVal.textContent = '100%'; drawPreview(); sliceTiles(); }
+  });
+});
+
+// ── Zoom ───────────────────────────────────────────────────────────────────
+zoomSlider.addEventListener('input', () => {
+  zoomVal.textContent = zoomSlider.value + '%';
+  applyZoom(+zoomSlider.value / 100);
+});
+
+function applyZoom(newZoom) {
+  const cx = cropX + cropW / 2;
+  const cy = cropY + cropH / 2;
+  zoom  = newZoom;
+  cropW = baseW / zoom;
+  cropH = baseH / zoom;
+  cropX = cx - cropW / 2;
+  cropY = cy - cropH / 2;
+  clampCrop();
+  drawPreview();
+  sliceTiles();
+}
+
+// ── Reset ──────────────────────────────────────────────────────────────────
+document.getElementById('btn-reset').addEventListener('click', () => {
+  resetCrop();
+  zoomSlider.value = 100;
+  zoomVal.textContent = '100%';
+  drawPreview();
+  sliceTiles();
+});
+
+function resetCrop() {
+  const srcW = imgEl.naturalWidth, srcH = imgEl.naturalHeight;
+  const aspect = cols / rows;
+  zoom = 1.0;
+  if (srcW / srcH > aspect) { baseH = srcH; baseW = srcH * aspect; }
+  else                       { baseW = srcW; baseH = srcW / aspect; }
+  cropW = baseW; cropH = baseH;
+  cropX = (srcW - cropW) / 2;
+  cropY = (srcH - cropH) / 2;
+}
+
+function clampCrop() {
+  const srcW = imgEl.naturalWidth, srcH = imgEl.naturalHeight;
+  cropW = Math.min(cropW, srcW);
+  cropH = Math.min(cropH, srcH);
+  cropX = Math.max(0, Math.min(cropX, srcW - cropW));
+  cropY = Math.max(0, Math.min(cropY, srcH - cropH));
+}
+
+// ── Draw preview ───────────────────────────────────────────────────────────
+// Fixed frame, photo moves under it.
+// Drag right → photo moves right → cropX decreases (we see further left in image).
+function drawPreview() {
+  const W = CANVAS_SIZE, H = CANVAS_SIZE;
+  ctx.clearRect(0, 0, W, H);
+  const src = imgEl;
+
+  // Full dim image for context
+  const fullScale = Math.min(W / src.naturalWidth, H / src.naturalHeight);
+  const fw = src.naturalWidth  * fullScale;
+  const fh = src.naturalHeight * fullScale;
+  const fx = (W - fw) / 2;
+  const fy = (H - fh) / 2;
+  ctx.globalAlpha = 0.28;
+  ctx.drawImage(src, fx, fy, fw, fh);
+  ctx.globalAlpha = 1.0;
+
+  // Fixed frame centered in canvas
+  const frameAspect = cols / rows;
+  let frameW, frameH;
+  if (W / H > frameAspect) { frameH = H * 0.92; frameW = frameH * frameAspect; }
+  else                      { frameW = W * 0.92; frameH = frameW / frameAspect; }
+  const frameX = (W - frameW) / 2;
+  const frameY = (H - frameH) / 2;
+
+  // Draw cropped photo inside fixed frame
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(frameX, frameY, frameW, frameH);
+  ctx.clip();
+  ctx.drawImage(src, cropX, cropY, cropW, cropH, frameX, frameY, frameW, frameH);
+  ctx.restore();
+
+  const rx = frameX, ry = frameY, rw = frameW, rh = frameH;
+
+  // Inner dashed rect = magnet-only area (excludes bleed)
+  const bFrac  = BLEED_FRAC / (1 + 2 * BLEED_FRAC);
+  const bxPx   = rw * bFrac;
+  const byPx   = rh * bFrac;
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth   = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.strokeRect(rx + bxPx, ry + byPx, rw - 2*bxPx, rh - 2*byPx);
+
+  // Grid cut lines
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+  ctx.lineWidth   = 1.5;
+  ctx.setLineDash([7, 4]);
+  for (let c = 1; c < cols; c++) {
+    const x = rx + (c / cols) * rw;
+    ctx.beginPath(); ctx.moveTo(x, ry); ctx.lineTo(x, ry + rh); ctx.stroke();
+  }
+  for (let r = 1; r < rows; r++) {
+    const y = ry + (r / rows) * rh;
+    ctx.beginPath(); ctx.moveTo(rx, y); ctx.lineTo(rx + rw, y); ctx.stroke();
+  }
+
+  // Outer crop border
+  ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineWidth   = 2;
+  ctx.strokeRect(rx, ry, rw, rh);
+}
+
+// ── Drag ───────────────────────────────────────────────────────────────────
+function imgScaleFactor() {
+  return Math.min(CANVAS_SIZE / imgEl.naturalWidth, CANVAS_SIZE / imgEl.naturalHeight);
+}
+
+cropCanvas.addEventListener('mousedown', e => {
+  dragging = true;
+  dragStartX = e.clientX; dragStartY = e.clientY;
+  dragCropX0 = cropX;     dragCropY0 = cropY;
+});
+window.addEventListener('mousemove', e => {
+  if (!dragging || !imgEl) return;
+  const s = Math.min(CANVAS_SIZE / imgEl.naturalWidth, CANVAS_SIZE / imgEl.naturalHeight);
+  const frameScale = cropW / (CANVAS_SIZE * 0.92);
+  const dx = (e.clientX - dragStartX) * frameScale;
+  const dy = (e.clientY - dragStartY) * frameScale;
+  cropX = dragCropX0 - dx;
+  cropY = dragCropY0 - dy;
+  clampCrop(); drawPreview(); sliceTiles();
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+
+cropCanvas.addEventListener('touchstart', e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  dragging = true;
+  dragStartX = t.clientX; dragStartY = t.clientY;
+  dragCropX0 = cropX;     dragCropY0 = cropY;
+}, { passive: false });
+cropCanvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!dragging || !imgEl) return;
+  const t = e.touches[0];
+  const frameScale = cropW / (CANVAS_SIZE * 0.92);
+  const dx = (t.clientX - dragStartX) * frameScale;
+  const dy = (t.clientY - dragStartY) * frameScale;
+  cropX = dragCropX0 - dx;
+  cropY = dragCropY0 - dy;
+  clampCrop(); drawPreview(); sliceTiles();
+}, { passive: false });
+cropCanvas.addEventListener('touchend', () => { dragging = false; });
+
+cropCanvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const delta   = e.deltaY > 0 ? -0.04 : 0.04;
+  const newZoom = Math.max(1, Math.min(3, zoom + delta));
+  zoomSlider.value    = Math.round(newZoom * 100);
+  zoomVal.textContent = Math.round(newZoom * 100) + '%';
+  applyZoom(newZoom);
+}, { passive: false });
+
+// ── Slice tiles ────────────────────────────────────────────────────────────
+function sliceTiles() {
+  tileGrid.innerHTML = '';
+  tileCanvases = [];
+
+  const src    = imgEl;
+  const sliceW = cropW / cols;
+  const sliceH = cropH / rows;
+  const bSrcX  = sliceW * BLEED_FRAC;
+  const bSrcY  = sliceH * BLEED_FRAC;
+
+  const maxThumb = 90;
+  const thumbSz  = Math.min(maxThumb, Math.floor(240 / Math.max(cols, rows)) - 4);
+  tileGrid.style.gridTemplateColumns = `repeat(${cols}, ${thumbSz}px)`;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      // Full-res tile canvas
+      const canvas  = document.createElement('canvas');
+      canvas.width  = TILE_PX;
+      canvas.height = TILE_PX;
+      const tctx    = canvas.getContext('2d');
+      tctx.imageSmoothingEnabled  = true;
+      tctx.imageSmoothingQuality  = 'high';
+
+      const sx = cropX + c * sliceW - bSrcX;
+      const sy = cropY + r * sliceH - bSrcY;
+      const sw = sliceW + 2 * bSrcX;
+      const sh = sliceH + 2 * bSrcY;
+      tctx.drawImage(src, sx, sy, sw, sh, 0, 0, TILE_PX, TILE_PX);
+      tileCanvases.push({ canvas, row: r, col: c });
+
+      // Thumbnail (higher-res than before)
+      const wrap  = document.createElement('div');
+      wrap.className = 'tile-wrap';
+      wrap.style.cssText = `width:${thumbSz}px;height:${thumbSz}px;`;
+
+      const thumb = document.createElement('canvas');
+      thumb.width = thumbSz * 2; thumb.height = thumbSz * 2; // 2x for retina
+      thumb.style.cssText = `width:${thumbSz}px;height:${thumbSz}px;display:block;`;
+      const tthumb = thumb.getContext('2d');
+      tthumb.imageSmoothingEnabled = true;
+      tthumb.imageSmoothingQuality = 'high';
+      tthumb.drawImage(canvas, 0, 0, TILE_PX, TILE_PX, 0, 0, thumbSz * 2, thumbSz * 2);
+
+      const lbl = document.createElement('div');
+      lbl.className   = 'tile-label';
+      lbl.textContent = `R${r+1}·C${c+1}`;
+      wrap.appendChild(thumb);
+      wrap.appendChild(lbl);
+      tileGrid.appendChild(wrap);
+    }
+  }
+}
+
+// ── Download ZIP ───────────────────────────────────────────────────────────
+document.getElementById('btn-zip').addEventListener('click', async () => {
+  if (typeof JSZip === 'undefined') { alert('ZIP library not ready — try again in a moment.'); return; }
+  const zip = new JSZip();
+  await Promise.all(tileCanvases.map(({ canvas, row, col }) =>
+    new Promise(res => canvas.toBlob(blob => {
+      zip.file(`ML_puzzle_${rows}x${cols}_R${row+1}_C${col+1}.png`, blob);
+      res();
+    }, 'image/png'))
+  ));
+  const blob = await zip.generateAsync({ type: 'blob' });
+  const a    = document.createElement('a');
+  a.download = `memorylove_puzzle_${rows}x${cols}.zip`;
+  a.href     = URL.createObjectURL(blob);
+  a.click();
+  statusEl.textContent = `✓ ${tileCanvases.length} tiles downloaded — ready to drop into your Canva template.`;
+  statusEl.style.display = 'block';
+});
+</script>
+</body>
+</html>
